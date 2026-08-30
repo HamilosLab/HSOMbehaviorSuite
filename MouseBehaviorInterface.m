@@ -819,12 +819,12 @@ classdef MouseBehaviorInterface < handle
 			end
 
 			if ~isfield(obj.UserData, 'TaskSchedulerEnabled')
-				obj.UserData.TaskSchedulerEnabled = false;
+				obj.UserData.TaskSchedulerEnabled = true;
 			end
 
 			% Size and position of controls
 			numButtons = 4;
-			ctrlSpacingX = 0.05;
+			ctrlSpacingX = 0.03;
 			ctrlSpacingY = 0.025;
 			buttonWidth = (1 - (numButtons + 1)*ctrlSpacingX)/numButtons;
 			buttonHeight = 0.075;
@@ -943,7 +943,9 @@ classdef MouseBehaviorInterface < handle
 
 			% Resize dialog
 			dlg.Position(3:4) = [430, 280];
-			dlg.OuterPosition(1:2) = position;
+			dlg.Units = 'normalized';
+			dlg.OuterPosition(1:2) = [0,0.6];%position;
+			dlg.Position(1:2) = [0,0.6];
 
 			% Unhide dialog now that all controls have been created
 			dlg.Visible = 'on';
@@ -970,7 +972,7 @@ classdef MouseBehaviorInterface < handle
 		function TaskSchedulerEnable(obj, hButton, ~)
 			% Default to disabled
 			if ~isfield(obj.UserData, 'TaskSchedulerEnabled')
-				obj.UserData.TaskSchedulerEnabled = false;
+				obj.UserData.TaskSchedulerEnabled = true;
 			end
 
 			% Toggle
