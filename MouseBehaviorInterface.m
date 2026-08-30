@@ -10,8 +10,13 @@
 %				improved plotting functions (require prettyHxg and makeStandardFigure)
 %				fixed issues with histogram tab
 %   11-2-17: updated histogram tab to allow UI of numBins (ahamilos)
-% 
-% 
+%
+% For a full architecture/workflow guide to this class, see MouseBehaviorInterface.md
+% in this directory. Quick summary: GUI front-end for Arduino-driven mouse behavior
+% experiments; all serial I/O and trial state live in ArduinoConnection.m -- this class
+% only builds dialogs, reacts to ArduinoConnection's observable properties, and manages
+% plotting/task-scheduling.
+%
 
 classdef MouseBehaviorInterface < handle
 	properties
