@@ -1828,9 +1828,12 @@ classdef MouseBehaviorInterface < handle
 
 
 		function OnParamChanged(obj, ~, ~)
-			obj.Rsc.ExperimentControl.UserData.Ctrl.Table_Params.Data = obj.Arduino.ParamValues';
-		end
-
+            if isfield(obj.Rsc.ExperimentControl.UserData.Ctrl, 'Table_Params') && isvalid(obj.Rsc.ExperimentControl.UserData.Ctrl.Table_Params)
+			    obj.Rsc.ExperimentControl.UserData.Ctrl.Table_Params.Data = obj.Arduino.ParamValues';
+            else
+                warning('The uitable handle is invalid or missing.');
+            end
+        end
 		function EnablePlotUpdate(obj, menu_plot)
 			menu_plot.UserData.Menu_Enable.Checked = 'on';
 			menu_plot.UserData.Menu_Disable.Checked = 'off';
