@@ -43,22 +43,27 @@ classdef MouseBehaviorInterface < handle
 
 			% Establish arduino connection
 			obj.Arduino = ArduinoConnection(arduinoPortName);
+			if strcmp(obj.Arduino.ExperimentFileName, 'kill') % if we're offline and didn't load a file, stop this whole thing.
+				warning('Decided to close MouseBehaviorInterface.')
+                return
+			end
 
-			% Creata Experiment Control window with all the knobs and buttons you need to set up an experiment. 
-			obj.CreateDialog_ExperimentControl()
+			
 
 			% Create Monitor window with all thr trial results and plots and stuff so the Grad Student is ON TOP OF THE SITUATION AT ALL TIMES.
 			obj.CreateDialog_Monitor()
 
 			% 9-23-23: adding task scheduler, comment out to remove as default
 			% Create Task Scheduler
-			% obj.CreateDialog_TaskScheduler()
+			obj.CreateDialog_TaskScheduler()
 			if isfield(obj.Rsc, 'TaskScheduler') && isvalid(obj.Rsc.TaskScheduler)
 				position = obj.Rsc.TaskScheduler.OuterPosition(1:2) + [0, obj.Rsc.TaskScheduler.OuterPosition(4)];
 			else
 				position = [];
 			end
 
+			% Creata Experiment Control window with all the knobs and buttons you need to set up an experiment. 
+			obj.CreateDialog_ExperimentControl()
 
 			% Kill splash
 			if ~strcmp(arduinoPortName, '/offline')
