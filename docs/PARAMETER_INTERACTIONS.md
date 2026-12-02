@@ -4,7 +4,7 @@ How the parameters of the behavior Teensy firmware [`MBI_vWI_003.ino`](../MBI_vW
 
 Conventions: every claim links to `file:line` on this branch (`ino` = `MBI_vWI_003.ino`). **[T]** marks a behavior that was also executed, not only read: the firmware's own logic was compiled on a PC with stubbed Arduino I/O and driven with scripted licks (see [section 12](#12-how-this-was-verified)). All times are ms; "rel. cue" means relative to cue onset (`_cue_on_time` [ino:1010](../MBI_vWI_003/MBI_vWI_003.ino#L1010)).
 
-Contents: [1 Short answer](#1-short-answer-enforce_no_lick-x-hybridoperant) | [2 Trial flow](#2-trial-flow) | [3 Modes](#3-mode-flags-hybrid-pavlovian-operant) | [4 Pre-window licks](#4-pre-window-licks-enforce_no_lick-abort-quinine) | [5 Timing](#5-timing-parameters) | [6 Reward](#6-reward-parameters) | [7 Opto-stim](#7-opto-stimulation-parameters) | [8 Inert parameters](#8-which-parameters-are-inert-when) | [9 Changing parameters](#9-when-parameters-can-change) | [10 Index table](#10-parameter-index-table) | [11 Gotchas](#11-gotchas) | [12 Verification](#12-how-this-was-verified)
+Contents: [1 Short answer](#1-short-answer-enforce_no_lick-x-hybridoperant) | [2 Trial flow](#2-trial-flow) | [3 Modes](#3-mode-flags-hybrid-pavlovian-operant) | [4 Pre-window licks](#4-pre-window-licks-enforce_no_lick-abort-quinine) | [5 Timing](#5-timing-parameters) | [6 Reward](#6-reward-parameters) | [7 Opto-stim](#7-opto-stimulation-parameters) | [8 Inert parameters](#8-which-parameters-are-inert-when) | [9 Changing parameters](#9-when-parameters-can-change) | [10 Index table](#10-parameter-index-table) | [11 Gotchas](#11-gotchas) | [12 Verification](#12-how-this-was-verified) | [13 Common configurations](#13-common-configurations)
 
 ---
 
@@ -41,7 +41,8 @@ flowchart TD
   PRE -->|"t ≥ INTERVAL_MIN"| RESP
   RESP["RESPONSE_WINDOW<br/>logic depends on mode flags"] -->|"HYBRID/OPERANT lick<br/>or TARGET (HYBRID/PAVLOVIAN)"| REWARD
   RESP -->|"t ≥ INTERVAL_MAX<br/>OPERANT"| POST
-  RESP -->|"t ≥ INTERVAL_MAX, TARGET missed<br/>(HYBRID/PAVLOVIAN) or no mode set"| IDLE
+  RESP -->|"no valid mode flags:<br/>immediately on window open"| IDLE
+  RESP -->|"t ≥ INTERVAL_MAX,<br/>TARGET missed (HYBRID/PAVLOVIAN)"| IDLE
   POST["POST_WINDOW<br/>late-lick check"] -->|"lick"| ABORT
   POST -->|"t ≥ TRIAL_DURATION"| ITI
   REWARD["REWARD<br/>valve, tone"] -->|"TRIAL_DURATION elapsed"| ITI
@@ -89,6 +90,19 @@ Evaluated in this order [ino:1053](../MBI_vWI_003/MBI_vWI_003.ino#L1053) [ino:11
 | **OPERANT** [T] | -> `REWARD` [ino:1866-1886](../MBI_vWI_003/MBI_vWI_003.ino#L1866-L1886) | marker `TARGET_TIME` only, stays [ino:1200-1209](../MBI_vWI_003/MBI_vWI_003.ino#L1200-L1209) | -> `POST_WINDOW` [ino:1211-1223](../MBI_vWI_003/MBI_vWI_003.ino#L1211-L1223) | lick `CORRECT` [ino:1443-1445](../MBI_vWI_003/MBI_vWI_003.ino#L1443-L1445); none `NO_LICK` [ino:1394-1396](../MBI_vWI_003/MBI_vWI_003.ino#L1394-L1396); late lick `LATE_LICK` [ino:1912](../MBI_vWI_003/MBI_vWI_003.ino#L1912) |
 | **MIXED** (dice [T]) | pavlovian or operant row, per trial [ino:1232](../MBI_vWI_003/MBI_vWI_003.ino#L1232) [ino:1292](../MBI_vWI_003/MBI_vWI_003.ino#L1292) | as chosen | as chosen | `CORRECT` / `NO_LICK` / `LATE_LICK` |
 | **none set** [T] | n/a | n/a | n/a | error branch [ino:1351-1355](../MBI_vWI_003/MBI_vWI_003.ino#L1351-L1355): no `$4`, no `WINDOW_OPEN`, no result; trial dumped to `IDLE_STATE` |
+
+Result codes (sent as `` `n `` on ITI entry only, [ino:378-383](../MBI_vWI_003/MBI_vWI_003.ino#L378-L383)). The host stores the number **+1** [ArduinoConnection.m:391](../ArduinoConnection.m#L391) (`Trials(i).Code`, 1-based, e.g. for the stacked bar) and the name comes from the firmware's list [ino:388-395](../MBI_vWI_003/MBI_vWI_003.ino#L388-L395):
+
+| Code | MATLAB `Code` (+1) | Name | Produced by |
+|---|---|---|---|
+| 0 | 1 | `CORRECT` | PAVLOVIAN/OPERANT/mixed trial that reached `REWARD` [ino:1443-1445](../MBI_vWI_003/MBI_vWI_003.ino#L1443-L1445) |
+| 1 | 2 | `EARLY_LICK` | enforced pre-window lick inside the abort window [ino:1782](../MBI_vWI_003/MBI_vWI_003.ino#L1782) |
+| 2 | 3 | `LATE_LICK` | OPERANT late-window lick [ino:1912](../MBI_vWI_003/MBI_vWI_003.ino#L1912) |
+| 3 | 4 | `NO_LICK` | OPERANT window closed without a lick [ino:1395](../MBI_vWI_003/MBI_vWI_003.ino#L1395) |
+| 4 | 5 | `CORRECT_OP_HYBRID` | HYBRID lick before target [ino:1836](../MBI_vWI_003/MBI_vWI_003.ino#L1836) |
+| 5 | 6 | `PAVLOV_HYBRID` | HYBRID target reached with no lick [ino:1091](../MBI_vWI_003/MBI_vWI_003.ino#L1091) |
+
+Event markers (`&n t`, `n` = position in the enum [ino:321-344](../MBI_vWI_003/MBI_vWI_003.ino#L321-L344), MATLAB `EventMarkers` use `n`+1; names as sent by the firmware [ino:347-370](../MBI_vWI_003/MBI_vWI_003.ino#L347-L370)): 0 `TRIAL_INIT`, 1 `HOUSE_LAMP_OFF`, 2 `CUE_ON`, 3 `WINDOW_OPEN`, 4 `TARGET_TIME`, 5 `WINDOW_CLOSED`, 6 `TRIAL_END`, 7 `ITI`, 8 `LICK`, 9 `REWARD`, 10 `QUININE` (never sent, [section 11](#11-gotchas) item 7), 11 `ABORT`, 12 `CORRECT_LICK`, 13 `PAVLOVIAN`, 14 `OPERANT`, 15 `HYBRID`, 16 `FIRST_LICK`, 17 `CHR2_STIM_REQ`, 18 `CH2R_STIM_END` (receipt from opto), 19 `JUICE_HIGH`, 20 `JUICE_LOW`, 21 `EVENT_LATE_WINDOW` (never sent).
 
 Details that matter for interactions:
 
@@ -164,6 +178,7 @@ flowchart TD
   W -->|yes| V["valve ON now + reward tone"]
   W -->|no| T["start delay timer + reward tone<br/>valve opens when delay elapsed"]
   M0 --> EV
+  EV -->|no| Z["delay timer never armed: 0 ms pulse and EVENT_REWARD at once<br/>only if no delayed reward since the last IDLE_STATE;<br/>otherwise neither (stale flag, see section 11 item 13)"]
   V --> EV
   T --> EV2["EVENT_REWARD sent when valve opens"]
   EV{"REWARD_DELAY == 0 ?"} -->|yes| S["EVENT_REWARD sent now"]
@@ -173,7 +188,7 @@ flowchart TD
 Code: entry block [ino:1421-1471](../MBI_vWI_003/MBI_vWI_003.ino#L1421-L1471); delay/valve logic [ino:1482-1497](../MBI_vWI_003/MBI_vWI_003.ino#L1482-L1497); valve off [ino:1500-1506](../MBI_vWI_003/MBI_vWI_003.ino#L1500-L1506).
 
 - Default: 100 ms pulse [T]. `REWARD_DELAY=500`: valve opens 500 ms later and `EVENT_REWARD` is stamped then [ino:1490](../MBI_vWI_003/MBI_vWI_003.ino#L1490) [T]; with no delay it is stamped at entry [ino:1439-1442](../MBI_vWI_003/MBI_vWI_003.ino#L1439-L1442).
-- `REWARD_DURATION=0`: **no valve and no tone, but `EVENT_REWARD` is still sent** (delay 0) [ino:1423](../MBI_vWI_003/MBI_vWI_003.ino#L1423) [ino:1439-1442](../MBI_vWI_003/MBI_vWI_003.ino#L1439-L1442) [T]. With `REWARD_DELAY != 0` as well, the delay timer is never armed [ino:1432](../MBI_vWI_003/MBI_vWI_003.ino#L1432), so a **zero-length** valve pulse and the event fire immediately [T].
+- `REWARD_DURATION=0`: **no valve and no tone, but `EVENT_REWARD` is still sent** (delay 0) [ino:1423](../MBI_vWI_003/MBI_vWI_003.ino#L1423) [ino:1439-1442](../MBI_vWI_003/MBI_vWI_003.ino#L1439-L1442) [T]. With `REWARD_DELAY != 0` as well, the delay timer is never armed [ino:1432](../MBI_vWI_003/MBI_vWI_003.ino#L1432), and what happens depends on `_reward_delay_complete`, which is cleared only at `IDLE_STATE` entry [ino:833](../MBI_vWI_003/MBI_vWI_003.ino#L833) and when a nonzero delay is armed [ino:1431](../MBI_vWI_003/MBI_vWI_003.ino#L1431), never at `INIT_TRIAL` or ITI. Only if no delayed reward has happened since the last `IDLE_STATE` is the flag still false, and then a **zero-length** valve pulse and `EVENT_REWARD` fire immediately [T]. After any earlier delayed reward the flag is stale-true, the delay block [ino:1482](../MBI_vWI_003/MBI_vWI_003.ino#L1482) is skipped, and **neither `EVENT_REWARD` nor any valve pulse occurs** [T] (e.g. `REWARD_DELAY=500`, trial 1 rewarded, then `REWARD_DURATION=0` sent in the ITI).
 - `P_JUICE_HI_OR_LOW` (percent): `dice <= P` -> **4x** duration [ino:1459](../MBI_vWI_003/MBI_vWI_003.ino#L1459); `dice <= 2P` -> **1/4x** [ino:1463](../MBI_vWI_003/MBI_vWI_003.ino#L1463); otherwise normal; with `P=20`: dice 10 -> 400 ms, dice 30 -> 25 ms, dice 70 -> 100 ms [T]. The comments in the file say 2x and 0.5x [ino:341-342](../MBI_vWI_003/MBI_vWI_003.ino#L341-L342); the code is 4x and 1/4x. By the code (not executed) `P >= 50` leaves no normal trials and `P=100` is always high, since the dice is `random(1,100)` = 1..99.
 - The same duration/dice apply in every mode; `REWARD` is reached from HYBRID (lick or target), PAVLOVIAN (target), OPERANT (lick).
 - A stimulated trial can be cancelled at reward entry by `STIM_CANCEL_ON_REW` [ino:1450-1453](../MBI_vWI_003/MBI_vWI_003.ino#L1450-L1453).
@@ -240,7 +255,8 @@ Interaction with the lick/mode logic:
 | `REWARD_DURATION`, `REWARD_DELAY`, `P_JUICE_HI_OR_LOW` | any trial that reaches `REWARD` | aborted / no-lick OPERANT trials |
 | `CUE_DURATION` | always | -- |
 | `SHOCK_ON/MIN/MAX` | `SHOCK_ON != 0`; same in every mode, in `PRE_WINDOW` through `INTERTRIAL` [ino:1024](../MBI_vWI_003/MBI_vWI_003.ino#L1024) [ino:1658](../MBI_vWI_003/MBI_vWI_003.ino#L1658) | `SHOCK_ON == 0`; not evaluated in `INIT_TRIAL` or `IDLE_STATE` |
-| `ANALOG_LICK`, `A_LICK_THRESH` | read only in `IDLE_STATE` [ino:847-851](../MBI_vWI_003/MBI_vWI_003.ino#L847-L851): a change made in the ITI takes effect after the next IDLE | -- |
+| `ANALOG_LICK` | latched into `_analog_lick_mode` only in `IDLE_STATE` [ino:847-851](../MBI_vWI_003/MBI_vWI_003.ino#L847-L851): a change made in the ITI takes effect after the next IDLE | -- |
+| `A_LICK_THRESH` | read on every `getLickState()` call [ino:2156](../MBI_vWI_003/MBI_vWI_003.ino#L2156), i.e. every loop pass, and only while `_analog_lick_mode` is true: a change applied in the ITI takes effect at once | `_analog_lick_mode` false (needs `ANALOG_LICK` latched at the last IDLE) |
 | `P_STIM_UNCONDITIONAL`, `CHR2_STIM_TIME` | mechanism 1 | -- |
 | `P_STIM_I_NOLICK` | mechanism 2, value exactly `1`, and `P_STIM_UNCONDITIONAL == 0` | values `>1`; if unconditional is on |
 | `P_STIM_ON_FLICK`, `IF_FLICKSTIM_...` | mechanism 3 (independent of the other two) | `P_STIM_ON_FLICK == 0` |
@@ -265,7 +281,7 @@ Host (MATLAB) side:
 
 - The parameter table is an editable `uitable` with no range/consistency check [MouseBehaviorInterface.m:109-116](../MouseBehaviorInterface.m#L109-L116); edits go through `OnParamChangedViaGUI` -> `UpdateParams_AddToQueue` -> `UpdateParams_Execute` [MouseBehaviorInterface.m:2080-2089](../MouseBehaviorInterface.m#L2080-L2089). The queue is flushed only while `StateCanUpdateParams(State)` [ArduinoConnection.m:458](../ArduinoConnection.m#L458), learned from the `@` messages [ArduinoConnection.m:324-331](../ArduinoConnection.m#L324-L331), and again on every state change into such a state [ArduinoConnection.m:421-426](../ArduinoConnection.m#L421-L426). It sends one `P` per queued item then `O` [ArduinoConnection.m:456-470](../ArduinoConnection.m#L456-L470) using `%d` [ArduinoConnection.m:435](../ArduinoConnection.m#L435).
 - Nothing in the GUI enforces mutual exclusion of `HYBRID`/`OPERANT`/`PAVLOVIAN` or `ABORT_MIN < ABORT_MAX`: any combination reaches the firmware.
-- Each completed trial stores a snapshot of `ParamValues` at result time [ArduinoConnection.m:394](../ArduinoConnection.m#L394), so a trial's saved parameters are the ones in force during it (updates are sent afterwards, in the ITI).
+- Each completed trial stores a snapshot of `ParamValues` when the result code arrives [ArduinoConnection.m:394](../ArduinoConnection.m#L394), but that is **not** always the values in force during the trial. The firmware sends `$8` (ITI entry; the source comment saying `$7` is stale) [ino:1625](../MBI_vWI_003/MBI_vWI_003.ino#L1625) before the result code [ino:1642](../MBI_vWI_003/MBI_vWI_003.ino#L1642); the host's `$` handler notifies `StateChanged` [ArduinoConnection.m:315-318](../ArduinoConnection.m#L315-L318), which flushes the queue through `SetParam`, and `SetParam` writes `ParamValues` [ArduinoConnection.m:421-431](../ArduinoConnection.m#L421-L431). So a GUI edit queued during a trial is already in that trial's saved `Parameters`, although the firmware applies it only after the trial. Only changes made after the result code arrives (e.g. Task Scheduler, which runs after the trial is registered) are recorded with the next trial.
 - Task Scheduler: `OnTrialRegistered` [MouseBehaviorInterface.m:1061](../MouseBehaviorInterface.m#L1061) calls `TaskSchedulerExecute` [MouseBehaviorInterface.m:1070](../MouseBehaviorInterface.m#L1070) after each registered trial; rows are matched by `TrialsCompleted` and applied by parameter **name** via `SetParam` [MouseBehaviorInterface.m:1025-1028](../MouseBehaviorInterface.m#L1025-L1028) (name lookup is case-insensitive [MouseBehaviorInterface.m:2032](../MouseBehaviorInterface.m#L2032)). Because a result code is only sent at ITI entry, trials that end in `IDLE_STATE` (mode error, window-closed error, `Q`) do not advance the trial counter, so scheduled changes also stall.
 - `LoadParameters` accepts a saved set only if its name list matches the firmware's exactly, same length and order [ArduinoConnection.m:156-166](../ArduinoConnection.m#L156-L166); files saved with an earlier parameter count are rejected.
 
@@ -278,8 +294,8 @@ Index = position in `enum ParamID` [ino:417](../MBI_vWI_003/MBI_vWI_003.ino#L417
 | Idx | Name | Default | Unit | Gating / note |
 |---|---|---|---|---|
 | 0 | [`_DEBUG`](../MBI_vWI_003/MBI_vWI_003.ino#L419) | [ino:507](../MBI_vWI_003/MBI_vWI_003.ino#L507) → `0` | 0/1 | verbose text messages only |
-| 1 | [`ANALOG_LICK`](../MBI_vWI_003/MBI_vWI_003.ino#L420) | [ino:508](../MBI_vWI_003/MBI_vWI_003.ino#L508) → `0` | 0/1 | accelerometer lick source; read only in `IDLE_STATE` |
-| 2 | [`A_LICK_THRESH`](../MBI_vWI_003/MBI_vWI_003.ino#L421) | [ino:509](../MBI_vWI_003/MBI_vWI_003.ino#L509) → `512` | counts | threshold on the filtered accumulator (~20x raw analogRead, [ino:2155](../MBI_vWI_003/MBI_vWI_003.ino#L2155)); only if `ANALOG_LICK` |
+| 1 | [`ANALOG_LICK`](../MBI_vWI_003/MBI_vWI_003.ino#L420) | [ino:508](../MBI_vWI_003/MBI_vWI_003.ino#L508) → `0` | 0/1 | accelerometer lick source; latched at `IDLE_STATE` only |
+| 2 | [`A_LICK_THRESH`](../MBI_vWI_003/MBI_vWI_003.ino#L421) | [ino:509](../MBI_vWI_003/MBI_vWI_003.ino#L509) → `512` | counts | threshold on the filtered accumulator (~20x raw analogRead, [ino:2155](../MBI_vWI_003/MBI_vWI_003.ino#L2155)); read live each loop pass; only if `ANALOG_LICK` was latched at IDLE |
 | 3 | [`HYBRID`](../MBI_vWI_003/MBI_vWI_003.ino#L422) | [ino:510](../MBI_vWI_003/MBI_vWI_003.ino#L510) → `1` | 0/1 | overrides `PAVLOVIAN`/`OPERANT` when `== 1` |
 | 4 | [`PAVLOVIAN`](../MBI_vWI_003/MBI_vWI_003.ino#L423) | [ino:511](../MBI_vWI_003/MBI_vWI_003.ino#L511) → `0` | 0/1 | ignored if `HYBRID == 1` |
 | 5 | [`OPERANT`](../MBI_vWI_003/MBI_vWI_003.ino#L424) | [ino:512](../MBI_vWI_003/MBI_vWI_003.ino#L512) → `0` | 0/1 | ignored if `HYBRID == 1`; both flags 1 = mixed |
@@ -292,7 +308,7 @@ Index = position in `enum ParamID` [ino:417](../MBI_vWI_003/MBI_vWI_003.ino#L417
 | 12 | [`RANDOM_DELAY_MIN`](../MBI_vWI_003/MBI_vWI_003.ino#L431) | [ino:519](../MBI_vWI_003/MBI_vWI_003.ino#L519) → `400` | ms | pre-cue delay lower bound |
 | 13 | [`RANDOM_DELAY_MAX`](../MBI_vWI_003/MBI_vWI_003.ino#L432) | [ino:520](../MBI_vWI_003/MBI_vWI_003.ino#L520) → `1500` | ms | pre-cue delay upper bound (exclusive) |
 | 14 | [`CUE_DURATION`](../MBI_vWI_003/MBI_vWI_003.ino#L433) | [ino:521](../MBI_vWI_003/MBI_vWI_003.ino#L521) → `100` | ms | cue tone and LED; LED off only checked in `PRE_WINDOW` |
-| 15 | [`REWARD_DURATION`](../MBI_vWI_003/MBI_vWI_003.ino#L434) | [ino:522](../MBI_vWI_003/MBI_vWI_003.ino#L522) → `100` | ms | valve open time; `0` = no valve/tone (event still sent) |
+| 15 | [`REWARD_DURATION`](../MBI_vWI_003/MBI_vWI_003.ino#L434) | [ino:522](../MBI_vWI_003/MBI_vWI_003.ino#L522) → `100` | ms | valve open time; `0` = no valve/tone; event still sent only if `REWARD_DELAY == 0` (see [section 6](#6-reward-parameters)) |
 | 16 | [`QUININE_DURATION`](../MBI_vWI_003/MBI_vWI_003.ino#L435) | [ino:523](../MBI_vWI_003/MBI_vWI_003.ino#L523) → `0` | ms | quinine tone length; `ENFORCE_NO_LICK == 1` only |
 | 17 | [`QUININE_TIMEOUT`](../MBI_vWI_003/MBI_vWI_003.ino#L436) | [ino:524](../MBI_vWI_003/MBI_vWI_003.ino#L524) → `0` | ms | min gap between quinine; `ENFORCE_NO_LICK == 1` only |
 | 18 | [`QUININE_MIN`](../MBI_vWI_003/MBI_vWI_003.ino#L437) | [ino:525](../MBI_vWI_003/MBI_vWI_003.ino#L525) → `0` | ms after cue | quinine window start; `ENFORCE_NO_LICK == 1` only |
@@ -333,11 +349,30 @@ Index = position in `enum ParamID` [ino:417](../MBI_vWI_003/MBI_vWI_003.ino#L417
 11. **`PIN_LICK` and `PIN_LICK_BOX` are both pin 26** [ino:242](../MBI_vWI_003/MBI_vWI_003.ino#L242) [ino:257](../MBI_vWI_003/MBI_vWI_003.ino#L257); only `PIN_LICK` is read.
 12. **`random(1,100)` is 1..99**, so "P percent" is really P/99 and 99 and 100 behave the same for every dice parameter ([ino:896](../MBI_vWI_003/MBI_vWI_003.ino#L896) [ino:922](../MBI_vWI_003/MBI_vWI_003.ino#L922) [ino:1457](../MBI_vWI_003/MBI_vWI_003.ino#L1457) [ino:1985](../MBI_vWI_003/MBI_vWI_003.ino#L1985)); `PERCENT_PAVLOVIAN`, `P_STIM_UNCONDITIONAL`, `P_STIM_ON_FLICK`, `P_STIM_I_NOLICK`, `P_JUICE_HI_OR_LOW`.
 
+13. **`_reward_delay_complete` is never reset between trials** (only at `IDLE_STATE` [ino:833](../MBI_vWI_003/MBI_vWI_003.ino#L833) and when a nonzero delay is armed [ino:1431](../MBI_vWI_003/MBI_vWI_003.ino#L1431)). With `REWARD_DURATION=0` and `REWARD_DELAY != 0`, the zero-length pulse and `EVENT_REWARD` happen only if no delayed reward has occurred since the last `IDLE_STATE`; afterwards a rewarded trial sends no `EVENT_REWARD` and no valve pulse [T] ([section 6](#6-reward-parameters)).
+
 ---
 
 ## 12. How this was verified
 
 - **Citations**: a script checked that every `file:line` link in this document points at an existing line range and that the line contains the identifier the claim is about (277 links).
 - **Mermaid**: each diagram was rendered with `@mermaid-js/mermaid-cli` 11.12.0; all parsed and rendered.
-- **Behavior [T]**: the unmodified `.ino` text (plus auto-generated function prototypes, as the Arduino IDE does) was compiled with `g++` against a stub `Arduino.h` (`millis`, `digitalRead/Write`, `tone`, `random`, `Serial`, a `String` class), with one loop pass = 1 ms, scripted lick times, scripted `P`/`G`/`O` messages and a loop-back opto receipt. 86 scenarios run (mode x `ENFORCE_NO_LICK` x lick time, abort/quinine, timing violations, reward, stim, parameter gating); all matched the statements marked [T]. A mutation check (`ENFORCE_NO_LICK == 1` flipped to `== 0`) made 24 of them fail, so the checks are sensitive.
+- **Behavior [T]**: the unmodified `.ino` text (plus auto-generated function prototypes, as the Arduino IDE does) was compiled with `g++` against a stub `Arduino.h` (`millis`, `digitalRead/Write`, `tone`, `random`, `Serial`, a `String` class), with one loop pass = 1 ms, scripted lick times, scripted `P`/`G`/`O` messages and a loop-back opto receipt. 87 scenarios run (mode x `ENFORCE_NO_LICK` x lick time, abort/quinine, timing violations, reward, stim, parameter gating); all matched the statements marked [T]. A mutation check (`ENFORCE_NO_LICK == 1` flipped to `== 0`) made 24 of them fail, so the checks are sensitive.
 - **Not verified**: real hardware, real loop timing, `tone()` behavior, the opto controller's own firmware, the MATLAB GUI (no MATLAB available; section 9 host statements are from reading the code). The numeric claim about Arduino `random(min,max)` excluding `max` is Arduino documented behavior, not executed (the stub returns scripted values).
+
+---
+
+## 13. Common configurations
+
+Named presets (the lab's Hyb500, Op500, Op0) are **not** defined in the firmware and are out of scope here; they are tracked in issue #3. What the parameters above give you, relative to the defaults (`HYBRID=1`, `ENFORCE_NO_LICK=1`, `ABORT_MIN=0`, `ABORT_MAX=3333`):
+
+| Goal | Set | Effect |
+|---|---|---|
+| Default hybrid task | nothing | lick in window or `TARGET` rewards; any pre-window lick aborts [T] |
+| Operant task | `HYBRID=0`, `OPERANT=1`, `PAVLOVIAN=0` | only a window lick rewards; no lick = `NO_LICK`; `TRIAL_DURATION > INTERVAL_MAX` enables late-lick abort [T] |
+| Tolerate early licks ("beginner task") | `ABORT_MIN=500` (the source comment [ino:531](../MBI_vWI_003/MBI_vWI_003.ino#L531) suggests 500) | pre-window licks in the first 500 ms after cue are tolerated, later ones abort [T] |
+| Free licking before the window | `ENFORCE_NO_LICK=0` | pre-window licks only logged; abort/quinine parameters inert [T] |
+| Stim "LOI" | `CHR2_STIM_TIME=17001`, cue wired to the cancel pin (per the source comment [ino:535](../MBI_vWI_003/MBI_vWI_003.ino#L535)) | with `P_STIM_UNCONDITIONAL > 0` and default `TRIAL_DURATION + ITI = 17000` this is the baseline-stim case of [section 7](#7-opto-stimulation-parameters); the cue-to-cancel wiring is not tested here |
+| "Protocol A" | `STIM_CANCEL_ON_REW`, `STIM_CANCEL_EOT`, `STIM_CANCEL_FLICK` (comments say "for protocol A", [ino:537-539](../MBI_vWI_003/MBI_vWI_003.ino#L537-L539)) | see the cancel rows of [section 7](#7-opto-stimulation-parameters); what "protocol A" means is not stated in the sketch |
+
+Which of these correspond to Hyb500/Op500/Op0 (presumably HYBRID or OPERANT with `ABORT_MIN=500` or `0`) is for the lab to confirm in issue #3.
