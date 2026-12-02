@@ -30,7 +30,7 @@ Last updated by Allison Hamilos on September 27, 2023. Please contact ahamilos{a
 
   - MATLAB2021B+
   - Arduino 1.8.12+   NB: If using Teensy controllers, you will also need to install Teensy add ons to Arduino from PRJC: https://www.pjrc.com/teensy/
-  - 2 Arduino controllers (We use Teensy 3.2 or 3.6)
+  - 2 Arduino controllers (code comments target Teensy 3.6 by default, also 3.2; the current sketches also compile for Teensy 4.1, compile-tested only, not run on hardware)
     - One controller is for behavior, the other is for optogenetics
   - LEDs and speakers
 
@@ -43,8 +43,10 @@ Last updated by Allison Hamilos on September 27, 2023. Please contact ahamilos{a
 
 0. Clone or download the repo. Add the folders to your MATLAB 2021B+ path.
 1. You will need to configure each Arduino to match the pinouts annotated in the .ino files
-2. Upload the Photometry_and_Optogenetics_Controller_2019.ino Arduino file to the Behavior Controller Arduino
-3. Upload the Optogenetics_Controller4.ino Arduino file to the Optogenetics Controller Adruino
+2. Upload the current MBI_vWI_003/MBI_vWI_003.ino Arduino sketch to the Behavior Controller Arduino
+3. Upload the current OptoController_WI_v003/OptoController_WI_v003.ino Arduino sketch to the Optogenetics Controller Arduino
+    - The pin assignments in these sketches are those of the lab "WI" rig boxes (see the version comments in each file); edit the `#define PIN_*` lines to match your wiring
+    - The original sketches used in Hamilos et al., _eLife_, 2021 are kept unchanged in Photometry_and_Optogenetics_Controller_2019/ and Optogenetics_Controller4/ (to reproduce the paper). Note that Optogenetics_Controller4.ino does not compile as-is (missing `+` at line 544); use OptoController_WI_v003 instead
 4. Open MATLAB2021B+ and run MouseBehaviorInterface
     - Select the COM port for the Behavior Controller Arduino
       - You can now edit parameters of the behavior controller, start and save files, and track behavior with the plotting window
