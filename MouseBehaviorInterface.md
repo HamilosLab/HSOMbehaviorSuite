@@ -366,6 +366,15 @@ This file only *triggers* saves:
   `GetVisibleParamIdx` returns the visible indices; the table stores them in
   `ExperimentControl.UserData.VisibleParams`, and `OnParamChangedViaGUI` maps table row ->
   param index through it (**row k is not param id k when params are hidden**).
+- **`ModePresets.m`**: data-only function returning named parameter presets (`Hyb500`, `Op500`,
+  `Op0`; mode = HYBRID|OPERANT x `ABORT_MIN` 500|0 ms). File > Load Mode Preset > <name> calls
+  `MouseBehaviorInterface.ApplyModePreset(arduino, name)`, which resolves names to ids (hidden
+  params included), queues them and runs `UpdateParams_Execute` (same path as Load Parameters).
+  Only params listed in the preset change. **The Task Scheduler overrides presets:**
+  `TaskSchedulerExecute` runs after every completed trial and `SetParam`s every matching row, so
+  rows targeting preset params win on those trials; `ArduinoApplyPreset` warns
+  (`MBI:Preset:schedulerOverrides`) if the scheduler is enabled and has such rows. Edit/add presets in `ModePresets.m`; names must match
+  the firmware `ParamID` names (checked by `tests/MBIPresetsTest.m`).
 
 ---
 
