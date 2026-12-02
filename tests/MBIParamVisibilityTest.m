@@ -67,6 +67,7 @@ classdef MBIParamVisibilityTest < matlab.unittest.TestCase
 	end
 	methods (Test)
 		function noConfigAllVisible(tc)
+			tc.verifyWarningFree(@() MouseBehaviorInterface.GetVisibleParamIdx(tc.Names, fullfile(tc.Sandbox, 'nope.txt')));
 			tc.verifyEqual(MouseBehaviorInterface.GetVisibleParamIdx(tc.Names, fullfile(tc.Sandbox, 'nope.txt')), 1:5);
 			t = tc.construct();   % no HiddenParams.txt in sandbox
 			tc.verifyEqual(t.RowName, tc.Names');
@@ -75,10 +76,16 @@ classdef MBIParamVisibilityTest < matlab.unittest.TestCase
 		function configHidesExactlyThoseParams(tc)
 			% mixed case, surrounding spaces, CRLF, blank and comment lines
 			cfg = tc.writeConfig(sprintf('# comment\r\n  hybrid  \r\n\r\nITI\r\n# TARGET\r\n'));
+			tc.verifyWarningFree(@() MouseBehaviorInterface.GetVisibleParamIdx(tc.Names, cfg));   % '#' and blank lines are not names
 			tc.verifyEqual(MouseBehaviorInterface.GetVisibleParamIdx(tc.Names, cfg), [1 3 5]);
 			t = tc.construct();
 			tc.verifyEqual(t.RowName, {'_DEBUG','OPERANT','TARGET'}');
 			tc.verifyEqual(t.Data, [0 0 5000]');
+		end
+		function onlyCommentsAndBlankLinesHidesNothingSilently(tc)
+			cfg = tc.writeConfig(sprintf('# TARGET\n\n   \n#ITI\r\n'));
+			tc.verifyWarningFree(@() MouseBehaviorInterface.GetVisibleParamIdx(tc.Names, cfg));
+			tc.verifyEqual(MouseBehaviorInterface.GetVisibleParamIdx(tc.Names, cfg), 1:5);
 		end
 		function allHiddenGivesEmptyTable(tc)
 			cfg = tc.writeConfig(strjoin(tc.Names, newline));
