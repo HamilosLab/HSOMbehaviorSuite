@@ -109,11 +109,18 @@ classdef MBIPresetsTest < matlab.unittest.TestCase
 				tc.verifyEqual(p.HYBRID + p.OPERANT + p.PAVLOVIAN, 1, [pn{1} ': exactly one of HYBRID/OPERANT/PAVLOVIAN']);
 			end
 		end
-		function modeDefiningValues(tc)
+		function presetValuesMatchLiteralTable(tc)
+			% Literal values (independent of ModePresets.m): all 7 params x 3 presets, as in the PR table.
+			%        HYBRID PAVLOVIAN OPERANT ENFORCE_NO_LICK EARLY_LICK_ABORT ABORT_MIN ABORT_MAX
+			T.Hyb500 = [1 0 0 1 1 500 3333];
+			T.Op500  = [0 0 1 1 1 500 3333];
+			T.Op0    = [0 0 1 1 1 0   3333];
+			cols = {'HYBRID','PAVLOVIAN','OPERANT','ENFORCE_NO_LICK','EARLY_LICK_ABORT','ABORT_MIN','ABORT_MAX'};
 			P = ModePresets();
-			tc.verifyEqual([P.Hyb500.HYBRID P.Hyb500.OPERANT P.Hyb500.ABORT_MIN], [1 0 500]);
-			tc.verifyEqual([P.Op500.HYBRID  P.Op500.OPERANT  P.Op500.ABORT_MIN],  [0 1 500]);
-			tc.verifyEqual([P.Op0.HYBRID    P.Op0.OPERANT    P.Op0.ABORT_MIN],    [0 1 0]);
+			for pn = fieldnames(T)'
+				tc.verifyEqual(sort(fieldnames(P.(pn{1}))), sort(cols'), pn{1});
+				tc.verifyEqual(cellfun(@(c) P.(pn{1}).(c), cols), T.(pn{1}), pn{1});
+			end
 		end
 		function applyGivesExpectedIdValueVector(tc)
 			P = ModePresets();
@@ -137,6 +144,25 @@ classdef MBIPresetsTest < matlab.unittest.TestCase
 			for i = 1:size(custom,1), a.ParamValues(strcmp(tc.Names, custom{i,1})) = custom{i,2}; end
 			MouseBehaviorInterface.ApplyModePreset(a, 'Op0');
 			for i = 1:size(custom,1), tc.verifyEqual(a.ParamValues(strcmp(tc.Names, custom{i,1})), custom{i,2}, custom{i,1}); end
+		end
+		function schedulerRowsOverridePresetAndWarn(tc)
+			% Lab DefaultTaskSchedulerParams.mat rows (0:10 pretraining, 10:1000 operant): the enabled scheduler wins over a preset.
+			tc.Mbi = MouseBehaviorInterface();
+			a = tc.Mbi.Arduino; a.State = 1;
+			tc.Mbi.UserData.TaskSchedulerEnabled = true;
+			tc.Mbi.UserData.TaskSchedule = {'0:10','HYBRID',1; '0:10','OPERANT',0; '0:10','PAVLOVIAN',0; '0:10','ENFORCE_NO_LICK',0; '0:10','P_STIM_ON_FLICK',0; ...
+				'10:1000','HYBRID',0; '10:1000','OPERANT',1; '10:1000','P_STIM_ON_FLICK',30; '10:1000','ENFORCE_NO_LICK',1};
+			get = @(n) a.ParamValues(strcmp(a.ParamNames, n));
+			cb = @() MouseBehaviorInterface.ArduinoApplyPreset([], [], a, 'Hyb500', tc.Mbi);
+			tc.verifyWarning(cb, 'MBI:Preset:schedulerOverrides');
+			tc.verifyEqual([get('HYBRID') get('OPERANT') get('ENFORCE_NO_LICK')], [1 0 1]);   % preset applied
+			a.TrialsCompleted = 1; tc.Mbi.TaskSchedulerExecute();
+			tc.verifyEqual([get('HYBRID') get('OPERANT') get('ENFORCE_NO_LICK')], [1 0 0]);   % scheduler cleared ENFORCE_NO_LICK
+			a.TrialsCompleted = 10; tc.Mbi.TaskSchedulerExecute();
+			tc.verifyEqual([get('HYBRID') get('OPERANT') get('ENFORCE_NO_LICK')], [0 1 1]);   % scheduler flipped Hyb500 to operant
+			% scheduler disabled: no warning
+			tc.Mbi.UserData.TaskSchedulerEnabled = false;
+			tc.verifyWarningFree(@() MouseBehaviorInterface.ArduinoApplyPreset([], [], a, 'Op0', tc.Mbi));
 		end
 		function queuedWhenStateDisallowsThenSentOnExecute(tc)
 			a = tc.newArduino(2);   % TRIAL: not allowed

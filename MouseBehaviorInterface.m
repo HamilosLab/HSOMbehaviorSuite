@@ -194,7 +194,7 @@ classdef MouseBehaviorInterface < handle
 			uimenu(menu_file, 'Label', 'Load Parameters ...', 'Callback', {@MouseBehaviorInterface.ArduinoLoadParameters, obj.Arduino, table_params});
 			menu_presets = uimenu(menu_file, 'Label', 'Load Mode Preset');
 			for presetName = fieldnames(ModePresets())'
-				uimenu(menu_presets, 'Label', presetName{1}, 'Callback', {@MouseBehaviorInterface.ArduinoApplyPreset, obj.Arduino, presetName{1}});
+				uimenu(menu_presets, 'Label', presetName{1}, 'Callback', {@MouseBehaviorInterface.ArduinoApplyPreset, obj.Arduino, presetName{1}, obj});
 			end
 			uimenu(menu_file, 'Label', 'Quit', 'Callback', {@MouseBehaviorInterface.ArduinoClose, obj}, 'Separator', 'on');
 
@@ -2201,8 +2201,15 @@ classdef MouseBehaviorInterface < handle
 			end
 			arduino.LoadParameters(table_params, '')
 		end
-		function ArduinoApplyPreset(~, ~, arduino, presetName)
+		function ArduinoApplyPreset(~, ~, arduino, presetName, obj)
 			MouseBehaviorInterface.ApplyModePreset(arduino, presetName)
+			% The Task Scheduler re-applies its rows after every trial and would silently override the preset
+			if nargin > 4 && isfield(obj.UserData, 'TaskSchedulerEnabled') && obj.UserData.TaskSchedulerEnabled && isfield(obj.UserData, 'TaskSchedule')
+				clash = intersect(upper(fieldnames(ModePresets().(presetName))), upper(obj.UserData.TaskSchedule(:, 2)));
+				if ~isempty(clash)
+					warning('MBI:Preset:schedulerOverrides', 'Task Scheduler is enabled and has rows for %s; they will override preset %s on matching trials. Disable or edit the Task Scheduler.', strjoin(clash, ', '), presetName)
+				end
+			end
 		end
 		function ArduinoSaveExperiment(~, ~, arduino)
 			if isempty(arduino.ExperimentFileName)
