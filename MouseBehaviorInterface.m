@@ -104,15 +104,17 @@ classdef MouseBehaviorInterface < handle
 			% Close serial port when you close the window
 			dlg.CloseRequestFcn = {@MouseBehaviorInterface.ArduinoClose, obj};
 
-			% Create a uitable for parameters
+			% Create a uitable for parameters (HiddenParams.txt may hide some; table row k is param id visIdx(k))
+			visIdx = MouseBehaviorInterface.GetVisibleParamIdx(obj.Arduino.ParamNames);
+			dlg.UserData.VisibleParams = visIdx;
 			table_params = uitable(...
 				'Parent', dlg,...
-				'Data', obj.Arduino.ParamValues',...
-				'RowName', obj.Arduino.ParamNames,...
+				'Data', obj.Arduino.ParamValues(visIdx)',...
+				'RowName', obj.Arduino.ParamNames(visIdx),...
 				'ColumnName', {'Value'},...
 				'ColumnFormat', {'long'},...
 				'ColumnEditable', [true],...
-				'CellEditCallback', {@MouseBehaviorInterface.OnParamChangedViaGUI, obj.Arduino}...
+				'CellEditCallback', {@MouseBehaviorInterface.OnParamChangedViaGUI, obj.Arduino, visIdx}...
 			);
 			dlg.UserData.Ctrl.Table_Params = table_params;
 
@@ -1829,7 +1831,7 @@ classdef MouseBehaviorInterface < handle
 
 		function OnParamChanged(obj, ~, ~)
             if isfield(obj.Rsc.ExperimentControl.UserData.Ctrl, 'Table_Params') && isvalid(obj.Rsc.ExperimentControl.UserData.Ctrl.Table_Params)
-			    obj.Rsc.ExperimentControl.UserData.Ctrl.Table_Params.Data = obj.Arduino.ParamValues';
+			    obj.Rsc.ExperimentControl.UserData.Ctrl.Table_Params.Data = obj.Arduino.ParamValues(obj.Rsc.ExperimentControl.UserData.VisibleParams)';
             else
                 warning('The uitable handle is invalid or missing.');
             end
@@ -2077,9 +2079,33 @@ classdef MouseBehaviorInterface < handle
 			end	
 		end
 
-		function OnParamChangedViaGUI(~, evnt, arduino)
+		function visibleIdx = GetVisibleParamIdx(paramNames, configFile)
+			% Indices (= param id + 1) of parameters to show in Experiment Control. Parameters named in
+			% HiddenParams.txt (one name per line, '#' comments) are hidden; no file => all visible.
+			visibleIdx = 1:numel(paramNames);
+			if nargin < 2
+				configFile = fullfile(fileparts(which('MouseBehaviorInterface')), 'HiddenParams.txt');
+			end
+			if ~isfile(configFile), return, end
+			try
+				hidden = strtrim(splitlines(fileread(configFile)));
+				hidden = lower(hidden(~cellfun(@isempty, hidden) & ~startsWith(hidden, '#')));
+				unknown = setdiff(hidden, lower(paramNames));
+				if ~isempty(unknown)
+					warning('MBI:HiddenParams:unknown', 'HiddenParams.txt: unknown parameter(s) ignored: %s', strjoin(unknown, ', '));
+				end
+				visibleIdx = find(~ismember(lower(paramNames), hidden));
+			catch ME
+				warning('MBI:HiddenParams:unreadable', 'Could not read %s, showing all parameters: %s', configFile, ME.message);
+				visibleIdx = 1:numel(paramNames);
+			end
+		end
+
+		function OnParamChangedViaGUI(~, evnt, arduino, visIdx)
 			% evnt (event data contains infomation on which elements were changed to what)
-			changedParam = evnt.Indices(1);
+			% visIdx maps table rows to param indices (rows can be hidden via HiddenParams.txt)
+			if nargin < 4, visIdx = 1:numel(arduino.ParamNames); end
+			changedParam = visIdx(evnt.Indices(1));
 			newValue = evnt.NewData;
 			
 			% Add new parameter to update queue
