@@ -26,11 +26,11 @@ classdef ArduinoConnection < handle
 		EventMarkersUntrimmed = []
 		EventMarkerNames = {}
 		Trials = struct([])
-		ExperimentFileName = ''			% Contains 'C://path/filename.mat'
 		OptogeneticsController
 	end
 
 	properties (SetObservable, AbortSet)
+		ExperimentFileName = ''			% Contains 'C://path/filename.mat'
 		ParamValues = []
 		TrialsCompleted = 0
 	end

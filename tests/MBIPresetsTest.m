@@ -69,6 +69,15 @@ classdef MBIPresetsTest < matlab.unittest.TestCase
 			tc.Mbi = MouseBehaviorInterface();
 			tc.verifyFalse(tc.Mbi.UserData.TaskSchedulerEnabled);
 		end
+		function paramsWindowShowsExperimentFilePath(tc)
+			tc.Mbi = MouseBehaviorInterface();
+			label = tc.Mbi.Rsc.ExperimentControl.UserData.Ctrl.Label_File;
+			p = fullfile(filesep, 'tmp', 'my_exp.mat');
+			tc.Mbi.Arduino.ExperimentFileName = p;
+			tc.verifyEqual(label.String, ['File: ', p]);
+			tc.Mbi.Arduino.ExperimentFileName = fullfile(tc.Sandbox, repmat('d', 1, 300), 'tail_name.mat');   % too long: file name must stay visible
+			tc.verifyTrue(endsWith(label.String, 'tail_name.mat') && label.Extent(3) <= label.Position(3));
+		end
 		function menuAppliesPreset(tc)
 			tc.Mbi = MouseBehaviorInterface();
 			a = tc.Mbi.Arduino; a.State = 1;
