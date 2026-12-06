@@ -126,8 +126,10 @@ classdef MouseBehaviorInterface < handle
 			% % Add listener for parameter change via non-GUI methods, in which case we'll update table_params
 			% obj.Arduino.Listeners.ParamChanged = addlistener(obj.Arduino, 'ParamValues', 'PostSet', @obj.OnParamChanged);
 
-			% Set width and height
+			% Set width and height; leave a strip under the table for the experiment file path
+			pathHeight = 20;
 			table_params.Position(3:4) = table_params.Extent(3:4);
+			table_params.Position(2) = table_params.Position(2) + pathHeight;
 
 			% Start button - start experiment from IDLE
 			ctrlPosBase = table_params.Position;
@@ -183,7 +185,13 @@ classdef MouseBehaviorInterface < handle
 			% Resize dialog so it fits all controls
 			dlg.Position(1:2) = [10, 50];
 			dlg.Position(3) = table_params.Position(3) + buttonWidth + 4*ctrlSpacing;
-			dlg.Position(4) = table_params.Position(4) + 3*ctrlSpacing;
+			dlg.Position(4) = table_params.Position(4) + 3*ctrlSpacing + pathHeight;
+
+			% Current experiment file path, kept in sync with ExperimentFileName
+			dlg.UserData.Ctrl.Label_File = uicontrol(dlg, 'Style', 'text', 'HorizontalAlignment', 'left', 'BackgroundColor', [1,1,1],...
+				'Position', [ctrlSpacing, ctrlSpacing/2, dlg.Position(3) - 2*ctrlSpacing, pathHeight]);
+			addlistener(obj.Arduino, 'ExperimentFileName', 'PostSet', @obj.OnExperimentFileChanged);
+			obj.OnExperimentFileChanged();
 
 			% Menus
 			menu_file = uimenu(dlg, 'Label', '&File');
@@ -1840,6 +1848,18 @@ classdef MouseBehaviorInterface < handle
                 warning('The uitable handle is invalid or missing.');
             end
         end
+		function OnExperimentFileChanged(obj, ~, ~)
+			if ~isvalid(obj.Rsc.ExperimentControl), return, end
+			fullPath = obj.Arduino.ExperimentFileName;
+			label = obj.Rsc.ExperimentControl.UserData.Ctrl.Label_File;
+			label.String = ['File: ', fullPath];
+			label.TooltipString = fullPath;
+			k = 1;
+			while label.Extent(3) > label.Position(3) && k < numel(fullPath)   % too long: trim from the left so the file name stays visible
+				k = k + 1;
+				label.String = ['File: ...', fullPath(k:end)];
+			end
+		end
 		function EnablePlotUpdate(obj, menu_plot)
 			menu_plot.UserData.Menu_Enable.Checked = 'on';
 			menu_plot.UserData.Menu_Disable.Checked = 'off';
