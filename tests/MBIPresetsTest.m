@@ -78,6 +78,15 @@ classdef MBIPresetsTest < matlab.unittest.TestCase
 			tc.Mbi.Arduino.ExperimentFileName = fullfile(tc.Sandbox, repmat('d', 1, 300), 'tail_name.mat');   % too long: file name must stay visible
 			tc.verifyTrue(endsWith(label.String, 'tail_name.mat') && label.Extent(3) <= label.Position(3));
 		end
+		function loadDialogOpensInLastDirAndRemembersChoice(tc)
+			g = 'HSOMbehaviorSuite';
+			if ispref(g, 'LastDir'), tc.addTeardown(@setpref, g, 'LastDir', getpref(g, 'LastDir')); else, tc.addTeardown(@rmpref, g, 'LastDir'); end
+			other = tempname; mkdir(other); tc.addTeardown(@rmdir, other, 's');
+			LastDir(other);
+			tc.Mbi = MouseBehaviorInterface();   % offline start loads the fixture through the uigetfile shim
+			tc.verifyEqual(getappdata(0, 'MBI_LastDialogArg'), fullfile(other, '*.mat'));
+			tc.verifyEqual(strip(LastDir(), 'right', filesep), tc.Sandbox);
+		end
 		function menuAppliesPreset(tc)
 			tc.Mbi = MouseBehaviorInterface();
 			a = tc.Mbi.Arduino; a.State = 1;
