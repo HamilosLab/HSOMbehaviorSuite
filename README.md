@@ -25,8 +25,8 @@ Last updated by Allison Hamilos on September 27, 2023. Please contact ahamilos{a
   - Fixed bugs in histogram function
   - Improved look and feel of plotting functions (e.g., now using makeStandardFigure and prettyHxg)
   - Default plot parameters can now be saved as DefaultPlotParams.mat to the folder with MouseBehaviorInterface
-  - Parameters can be hidden from the Experiment Control table: copy HiddenParams.example.txt to HiddenParams.txt (same folder as MouseBehaviorInterface.m) and list one parameter name per line. Hidden parameters are still saved, loaded and sent as usual. No file = all parameters shown.
-  - Mode presets: File > Load Mode Preset > Hyb500 / Op500 / Op0 writes the mode-defining parameters (HYBRID, PAVLOVIAN, OPERANT, ENFORCE_NO_LICK, EARLY_LICK_ABORT, ABORT_MIN, ABORT_MAX) and leaves all other parameters unchanged. Note: the Task Scheduler (enabled by default) re-applies its rows after every trial and overrides the preset on matching trials (e.g. the lab's DefaultTaskSchedulerParams.mat sets HYBRID/OPERANT/ENFORCE_NO_LICK for trials 0:10 and 10:1000); a warning is printed when this applies. Disable or edit the Task Scheduler to keep the preset. Definitions live in ModePresets.m.
+  - Parameters can be hidden from the Experiment Control table: create HiddenParams.txt (same folder as MouseBehaviorInterface.m) with one parameter name per line (case-insensitive, `#` comments). Hidden parameters are still saved, loaded and sent as usual. No file = all parameters shown.
+  - Mode presets: File > Load Mode Preset > Hyb500 / Op500 / Op0 sets HYBRID, PAVLOVIAN, OPERANT, ENFORCE_NO_LICK, EARLY_LICK_ABORT, ABORT_MIN and ABORT_MAX and leaves other parameters unchanged. An enabled Task Scheduler re-applies its rows after every trial and can override the preset. Definitions live in ModePresets.m.
 
 ## Equipment Needed
 
