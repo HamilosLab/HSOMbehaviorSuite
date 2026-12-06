@@ -825,7 +825,7 @@ classdef MouseBehaviorInterface < handle
 			end
 
 			if ~isfield(obj.UserData, 'TaskSchedulerEnabled')
-				obj.UserData.TaskSchedulerEnabled = true;
+				obj.UserData.TaskSchedulerEnabled = false;
 			end
 
 			% Size and position of controls
@@ -978,7 +978,7 @@ classdef MouseBehaviorInterface < handle
 		function TaskSchedulerEnable(obj, hButton, ~)
 			% Default to disabled
 			if ~isfield(obj.UserData, 'TaskSchedulerEnabled')
-				obj.UserData.TaskSchedulerEnabled = true;
+				obj.UserData.TaskSchedulerEnabled = false;
 			end
 
 			% Toggle

@@ -65,6 +65,10 @@ classdef MBIPresetsTest < matlab.unittest.TestCase
 			tc.verifyEqual(a.ParamValues, [1 0 0 1 1 500 3333 10000]);   % ITI untouched
 			tc.verifyEmpty(a.ParamUpdateQueue);   % sent, not left queued
 		end
+		function schedulerDisabledByDefault(tc)
+			tc.Mbi = MouseBehaviorInterface();
+			tc.verifyFalse(tc.Mbi.UserData.TaskSchedulerEnabled);
+		end
 		function menuAppliesPreset(tc)
 			tc.Mbi = MouseBehaviorInterface();
 			a = tc.Mbi.Arduino; a.State = 1;
