@@ -25,6 +25,7 @@ Last updated by Allison Hamilos on September 27, 2023. Please contact ahamilos{a
   - Fixed bugs in histogram function
   - Improved look and feel of plotting functions (e.g., now using makeStandardFigure and prettyHxg)
   - Default plot parameters can now be saved as DefaultPlotParams.mat to the folder with MouseBehaviorInterface
+  - Parameters can be hidden from the Experiment Control table: create HiddenParams.txt (same folder as MouseBehaviorInterface.m) with one parameter name per line (case-insensitive, `#` comments). Hidden parameters are still saved, loaded and sent as usual. No file = all parameters shown.
 
 ## Equipment Needed
 
