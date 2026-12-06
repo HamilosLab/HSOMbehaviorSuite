@@ -1,5 +1,0 @@
-# Parameters to hide from the Experiment Control table, one name per line (case-insensitive).
-# Copy this file to HiddenParams.txt (same folder as MouseBehaviorInterface.m) and edit.
-# Hidden parameters are still saved/loaded/sent; only the table row is hidden.
-# _DEBUG
-# ANALOG_LICK

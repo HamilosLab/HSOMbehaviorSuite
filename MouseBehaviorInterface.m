@@ -2087,18 +2087,9 @@ classdef MouseBehaviorInterface < handle
 				configFile = fullfile(fileparts(which('MouseBehaviorInterface')), 'HiddenParams.txt');
 			end
 			if ~isfile(configFile), return, end
-			try
-				hidden = strtrim(splitlines(fileread(configFile)));
-				hidden = lower(hidden(~cellfun(@isempty, hidden) & ~startsWith(hidden, '#')));
-				unknown = setdiff(hidden, lower(paramNames));
-				if ~isempty(unknown)
-					warning('MBI:HiddenParams:unknown', 'HiddenParams.txt: unknown parameter(s) ignored: %s', strjoin(unknown, ', '));
-				end
-				visibleIdx = find(~ismember(lower(paramNames), hidden));
-			catch ME
-				warning('MBI:HiddenParams:unreadable', 'Could not read %s, showing all parameters: %s', configFile, ME.message);
-				visibleIdx = 1:numel(paramNames);
-			end
+			hidden = strtrim(splitlines(fileread(configFile)));
+			hidden = lower(hidden(~cellfun(@isempty, hidden) & ~startsWith(hidden, '#')));
+			visibleIdx = find(~ismember(lower(paramNames), hidden));
 		end
 
 		function OnParamChangedViaGUI(~, evnt, arduino, visIdx)

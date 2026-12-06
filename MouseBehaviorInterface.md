@@ -356,16 +356,11 @@ This file only *triggers* saves:
 - **File formats**: `.mat` for experiment data (via `ArduinoConnection`), plot settings
   (`DefaultPlotParams.mat`, variable `plotSettings`), task scheduler settings
   (`DefaultTaskSchedulerParams.mat`, variable `taskSchedulerSettings`).
-- **`HiddenParams.txt`** (optional, next to `MouseBehaviorInterface.m`; template:
-  `HiddenParams.example.txt`): plain text, one parameter name per line (case-insensitive),
-  blank lines and `#` comments ignored. Listed parameters are left out of the Experiment
-  Control table only; they are still stored in `Arduino.ParamValues`, saved/loaded with
-  experiments and parameter files, and remain available to `GetParam`/`SetParam`, the Task
-  Scheduler and the raster param overlay. Unknown names (or an unreadable file) give a
-  warning and are ignored. Read once when Experiment Control is created (restart to apply).
-  `GetVisibleParamIdx` returns the visible indices; the table stores them in
-  `ExperimentControl.UserData.VisibleParams`, and `OnParamChangedViaGUI` maps table row ->
-  param index through it (**row k is not param id k when params are hidden**).
+- **`HiddenParams.txt`** (optional, next to `MouseBehaviorInterface.m`): one parameter name per line
+  (case-insensitive, `#` comments). Listed parameters are left out of the Experiment Control table only;
+  they stay in `Arduino.ParamValues` and remain available to `GetParam`/`SetParam`. Read when Experiment
+  Control is created. Table row k is not param id k when params are hidden: `OnParamChangedViaGUI` maps
+  rows through `ExperimentControl.UserData.VisibleParams`.
 
 ---
 
