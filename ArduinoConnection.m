@@ -110,11 +110,12 @@ classdef ArduinoConnection < handle
 			parameterValues = obj.ParamValues; 		% store parameter values
 
 			% Prompt user to select save path
-			[filename, filepath] = uiputfile(['parameters_', datestr(now, 'yyyymmdd'), '.mat'], 'Save current parameters to file');
+			[filename, filepath] = uiputfile(fullfile(LastDir(), ['parameters_', datestr(now, 'yyyymmdd'), '.mat']), 'Save current parameters to file');
 			% Exit if no file selected
 			if ~(ischar(filename) && ischar(filepath))
 				return
 			end
+			LastDir(filepath);
 			% Save to file
 			save([filepath, filename], 'parameterNames', 'parameterValues');
 		end
@@ -140,11 +141,12 @@ classdef ArduinoConnection < handle
 				end
 			end
 
-			[filename, filepath] = uigetfile('*.mat', 'Load parameters from file');
+			[filename, filepath] = uigetfile(fullfile(LastDir(), '*.mat'), 'Load parameters from file');
 			% Exit if no file selected
 			if ~(ischar(filename) && ischar(filepath))
 				return
 			end
+			LastDir(filepath);
 			% Load file
 			p = load([filepath, filename]);
 			% If loaded file does not contain parameters
@@ -179,11 +181,12 @@ classdef ArduinoConnection < handle
 		end
 
 		function SaveAsExperiment(obj)
-			[filename, filepath] = uiputfile(['exp_name_',datestr(now, 'yyyymmdd'),'.mat'],'Save Experiment As New File');
+			[filename, filepath] = uiputfile(fullfile(LastDir(), ['exp_name_',datestr(now, 'yyyymmdd'),'.mat']),'Save Experiment As New File');
 			% Exit if no file selected
 			if ~(ischar(filename) && ischar(filepath))
 				return
 			end
+			LastDir(filepath);
 			obj.ExperimentFileName = [filepath, filename];
 			obj.SaveExperiment()
 			% If online, enable autosave
@@ -213,11 +216,12 @@ classdef ArduinoConnection < handle
 				end
 			end
 
-			[filename, filepath] = uigetfile('*.mat', 'Load previous experiment from file');
+			[filename, filepath] = uigetfile(fullfile(LastDir(), '*.mat'), 'Load previous experiment from file');
 			% Exit if no file selected
 			if ~(ischar(filename) && ischar(filepath))
 				return
 			end
+			LastDir(filepath);
 			% Load file
 			p = load([filepath, filename]);
 			% If loaded file does not contain experiment
