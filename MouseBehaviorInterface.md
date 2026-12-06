@@ -361,6 +361,10 @@ This file only *triggers* saves:
   they stay in `Arduino.ParamValues` and remain available to `GetParam`/`SetParam`. Read when Experiment
   Control is created. Table row k is not param id k when params are hidden: `OnParamChangedViaGUI` maps
   rows through `ExperimentControl.UserData.VisibleParams`.
+- **`ModePresets.m`**: data-only function returning named parameter presets (`Hyb500`, `Op500`, `Op0`).
+  File > Load Mode Preset > <name> calls `MouseBehaviorInterface.ApplyModePreset(arduino, name)`, which
+  queues only the params listed in the preset. An enabled Task Scheduler re-applies its rows after every
+  trial and overrides matching preset params. Names must match the firmware `ParamID` names.
 
 ---
 

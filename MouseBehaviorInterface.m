@@ -192,6 +192,10 @@ classdef MouseBehaviorInterface < handle
 			uimenu(menu_file, 'Label', 'Load Experiment ...', 'Callback', {@MouseBehaviorInterface.ArduinoLoadExperiment, obj.Arduino}, 'Accelerator', 'l');
 			uimenu(menu_file, 'Label', 'Save Parameters ...', 'Callback', {@MouseBehaviorInterface.ArduinoSaveParameters, obj.Arduino}, 'Separator', 'on');
 			uimenu(menu_file, 'Label', 'Load Parameters ...', 'Callback', {@MouseBehaviorInterface.ArduinoLoadParameters, obj.Arduino, table_params});
+			menu_presets = uimenu(menu_file, 'Label', 'Load Mode Preset');
+			for presetName = fieldnames(ModePresets())'
+				uimenu(menu_presets, 'Label', presetName{1}, 'Callback', {@MouseBehaviorInterface.ArduinoApplyPreset, obj.Arduino, presetName{1}});
+			end
 			uimenu(menu_file, 'Label', 'Quit', 'Callback', {@MouseBehaviorInterface.ArduinoClose, obj}, 'Separator', 'on');
 
 			menu_arduino = uimenu(dlg, 'Label', '&Arduino');
@@ -2092,6 +2096,16 @@ classdef MouseBehaviorInterface < handle
 			visibleIdx = find(~ismember(lower(paramNames), hidden));
 		end
 
+		function ApplyModePreset(arduino, presetName)
+			% Queue the preset's params by name and send them; params the preset does not list are untouched.
+			preset = ModePresets().(presetName);
+			for name = fieldnames(preset)'
+				arduino.UpdateParams_AddToQueue(find(strcmpi(name{1}, arduino.ParamNames), 1), preset.(name{1}))
+			end
+			% Sent now if the current state allows param updates, otherwise when an allowed state is entered
+			arduino.UpdateParams_Execute()
+		end
+
 		function OnParamChangedViaGUI(~, evnt, arduino, visIdx)
 			% evnt (event data contains infomation on which elements were changed to what)
 			% visIdx maps table rows to param indices (rows can be hidden via HiddenParams.txt)
@@ -2164,6 +2178,9 @@ classdef MouseBehaviorInterface < handle
 				table_params = [];
 			end
 			arduino.LoadParameters(table_params, '')
+		end
+		function ArduinoApplyPreset(~, ~, arduino, presetName)
+			MouseBehaviorInterface.ApplyModePreset(arduino, presetName)
 		end
 		function ArduinoSaveExperiment(~, ~, arduino)
 			if isempty(arduino.ExperimentFileName)
