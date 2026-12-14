@@ -233,6 +233,23 @@ This file only *triggers* saves:
 
 ---
 
+## Command-line (GUI-free) control
+
+Works for both `MouseBehaviorInterface` and `OptogeneticsController` (they share `ArduinoConnection`).
+Keep the handle in a variable, otherwise it is lost in `ans`:
+
+```matlab
+mbi = MouseBehaviorInterface('GUI', false, 'Port', 'COM3', 'ExperimentFile', 'C:\data\exp.mat');
+mbi.Arduino.ListParams()                  % table of Name / Value (printed when no output requested)
+mbi.Arduino.GetParamValue('ITI')          % by name (case-insensitive) or index
+mbi.Arduino.SetParamValue('ITI', 12)      % validated; sent now, or queued until the state allows updates
+```
+
+- `'Port'` is required when `'GUI'` is false (`'/offline'` is allowed). No dialogs or figures are created.
+- Trial handling (autosave) still runs without a GUI; only the Monitor/Scheduler UI updates are skipped.
+- The Task Scheduler is a GUI window, so it is not available in GUI-free mode.
+- Tests: `results = runtests('tests'); assertSuccess(results)` (offline; `tests/stubs/uigetfile.m` stops dialogs blocking).
+
 ## Method Reference
 
 ### Initialization / window construction

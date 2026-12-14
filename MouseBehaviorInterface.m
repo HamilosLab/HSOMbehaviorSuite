@@ -32,23 +32,47 @@ classdef MouseBehaviorInterface < handle
 	%		Methods
 	%----------------------------------------------------
 	methods
-		function obj = MouseBehaviorInterface()
+		% Name-value options (all optional; no arguments = original interactive startup):
+		%   'GUI'            false = no windows/dialogs, control from the command line (default true)
+		%   'Port'           serial port name or '/offline'; skips the port dialog. Required when 'GUI' is false.
+		%   'ExperimentFile' experiment .mat to load without a file dialog
+		function obj = MouseBehaviorInterface(varargin)
+			ip = inputParser;
+			addParameter(ip, 'GUI', true, @(x) islogical(x) && isscalar(x));
+			addParameter(ip, 'Port', '', @(x) ischar(x) || isstring(x));
+			addParameter(ip, 'ExperimentFile', '', @(x) ischar(x) || isstring(x));
+			parse(ip, varargin{:});
+			showGUI = ip.Results.GUI;
+			arduinoPortName = char(ip.Results.Port);
+			experimentFile = char(ip.Results.ExperimentFile);
+
 			% Find arduino port
-			arduinoPortName = MouseBehaviorInterface.QueryPort();
+			if isempty(arduinoPortName)
+				if ~showGUI
+					error('MouseBehaviorInterface:PortRequired', 'Specify ''Port'' (a serial port name or ''/offline'') when ''GUI'' is false.')
+				end
+				arduinoPortName = MouseBehaviorInterface.QueryPort();
+			end
 
 			% Splash
-			if ~strcmp(arduinoPortName, '/offline')
+			if showGUI && ~strcmp(arduinoPortName, '/offline')
 				obj.CreateDialog_Splash()
 			end
 
 			% Establish arduino connection
-			obj.Arduino = ArduinoConnection(arduinoPortName);
+			obj.Arduino = ArduinoConnection(arduinoPortName, experimentFile);
 			if strcmp(obj.Arduino.ExperimentFileName, 'kill') % if we're offline and didn't load a file, stop this whole thing.
 				warning('Decided to close MouseBehaviorInterface.')
                 return
 			end
 
 			
+
+			% Without a GUI the Monitor window is never built, so hook up trial handling (autosave) here.
+			if ~showGUI
+				obj.Arduino.Listeners.TrialRegistered = addlistener(obj.Arduino, 'TrialsCompleted', 'PostSet', @obj.OnTrialRegistered);
+				return
+			end
 
 			% Create Monitor window with all thr trial results and plots and stuff so the Grad Student is ON TOP OF THE SITUATION AT ALL TIMES.
 			obj.CreateDialog_Monitor()
@@ -1070,7 +1094,7 @@ classdef MouseBehaviorInterface < handle
 			obj.TaskSchedulerExecute();
 
 			% Updated monitor window
-			if isvalid(obj.Rsc.Monitor)
+			if isfield(obj.Rsc, 'Monitor') && isvalid(obj.Rsc.Monitor)
 				% Count how many trials have been completed
 				iTrial = obj.Arduino.TrialsCompleted;
 
