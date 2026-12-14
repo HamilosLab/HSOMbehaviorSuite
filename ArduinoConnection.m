@@ -52,10 +52,15 @@ classdef ArduinoConnection < handle
 	end
 
 	methods
-		function obj = ArduinoConnection(arduinoPortName)
+		% experimentFile (optional): full path to an experiment .mat file, loaded without
+		% opening a file dialog (needed for GUI-free use).
+		function obj = ArduinoConnection(arduinoPortName, experimentFile)
+			if nargin < 2
+				experimentFile = '';
+			end
 			if strcmp(arduinoPortName, '/offline')
 				obj.Connected = false;
-				obj.LoadExperiment()
+				obj.LoadExperiment('', experimentFile)
 			else
 				if isempty(arduinoPortName)
 					arduinoPortName = obj.findFirstArduinoPort();
@@ -95,7 +100,11 @@ classdef ArduinoConnection < handle
 				end
 
 				% Add event handler to detect state changes
-				obj.Listeners.StateChanged = addlistener(obj, 'StateChanged', @obj.OnStateChanged);				
+				obj.Listeners.StateChanged = addlistener(obj, 'StateChanged', @obj.OnStateChanged);
+
+				if ~isempty(experimentFile)
+					obj.LoadExperiment('', experimentFile)
+				end
 			end
 
 		end
@@ -196,9 +205,12 @@ classdef ArduinoConnection < handle
 
 		end
 
-		function LoadExperiment(obj, errorMessage)
+		function LoadExperiment(obj, errorMessage, experimentFile)
 			if nargin < 2
 				errorMessage = '';
+			end
+			if nargin < 3
+				experimentFile = '';
 			end
 			% Display errorMessage prompt if called for
 			if ~isempty(errorMessage)
@@ -213,19 +225,24 @@ classdef ArduinoConnection < handle
 				end
 			end
 
-			[filename, filepath] = uigetfile('*.mat', 'Load previous experiment from file');
-			% Exit if no file selected
-			if ~(ischar(filename) && ischar(filepath))
-				return
+			fileGiven = ~isempty(experimentFile);
+			if ~fileGiven
+				[filename, filepath] = uigetfile('*.mat', 'Load previous experiment from file');
+				% Exit if no file selected
+				if ~(ischar(filename) && ischar(filepath))
+					return
+				end
+				experimentFile = [filepath, filename];
 			end
 			% Load file
-			p = load([filepath, filename]);
+			p = load(experimentFile);
 			% If loaded file does not contain experiment
-			if ~isfield(p, 'obj')
+			if ~(isfield(p, 'obj') && isa(p.obj, 'ArduinoConnection'))
+				if fileGiven
+					% Non-interactive: a bad file passed by path is an error, not a prompt
+					error('ArduinoConnection:InvalidExperimentFile', 'File "%s" does not contain an ArduinoConnection object.', experimentFile)
+				end
 				% Ask the Grad Student if he wants to select another file instead
-				obj.LoadExperiment('The file you selected was not loaded because it does not contain an ArduinoConnection object. Select another file instead?')
-			% If p.obj is not the correct class
-			elseif ~isa(p.obj, 'ArduinoConnection')
 				obj.LoadExperiment('The file you selected was not loaded because it does not contain an ArduinoConnection object. Select another file instead?')
 			else
 				% If all checks are good then do the deed
@@ -257,7 +274,7 @@ classdef ArduinoConnection < handle
 				obj.UpdateParams_Execute()
 
 				% Store the save path
-				obj.ExperimentFileName = [filepath, filename];
+				obj.ExperimentFileName = experimentFile;
 
 				% Re-enable autosave if online
 				if obj.Connected
@@ -433,6 +450,49 @@ classdef ArduinoConnection < handle
 			paramId = paramId - 1;
 			% Send new parameter to arduino via serial comms ("P id newValue")
 			obj.SendMessage(sprintf('P %d %d', paramId, value))
+		end
+
+		%~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+		%	Command-line parameter access (GUI-free)
+		%~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+		% Resolve a parameter name (case-insensitive) or 1-based index to an index. Errors if invalid.
+		function index = ResolveParam(obj, paramId)
+			if ischar(paramId) || isstring(paramId)
+				index = find(strcmpi(char(paramId), obj.ParamNames), 1);
+				if isempty(index)
+					error('ArduinoConnection:UnknownParam', 'Unknown parameter "%s". Use ListParams to see valid names.', char(paramId))
+				end
+			elseif isnumeric(paramId) && isscalar(paramId) && paramId == round(paramId) && paramId >= 1 && paramId <= numel(obj.ParamNames)
+				index = paramId;
+			else
+				error('ArduinoConnection:UnknownParam', 'Parameter must be a name or an integer index from 1 to %d.', numel(obj.ParamNames))
+			end
+		end
+
+		% Print all parameters (name, value); with an output argument, return them as a table instead.
+		function varargout = ListParams(obj)
+			T = table(obj.ParamNames(:), obj.ParamValues(:), 'VariableNames', {'Name', 'Value'});
+			if nargout > 0
+				varargout{1} = T;
+			else
+				disp(T)
+			end
+		end
+
+		function value = GetParamValue(obj, paramId)
+			value = obj.ParamValues(obj.ResolveParam(paramId));
+		end
+
+		% Validated set by name or index. Goes through the update queue, so it respects
+		% StateCanUpdateParams: if the current state doesn't allow updates the value stays queued.
+		function SetParamValue(obj, paramId, value)
+			validateattributes(value, {'numeric'}, {'scalar', 'real', 'finite'})
+			index = obj.ResolveParam(paramId);
+			obj.UpdateParams_AddToQueue(index, value);
+			obj.UpdateParams_Execute();
+			if ~isempty(obj.ParamUpdateQueue)
+				fprintf('%s queued; it will be sent when the current state allows parameter updates.\n', obj.ParamNames{index})
+			end
 		end
 
 		% Add parameter update arguments to queue

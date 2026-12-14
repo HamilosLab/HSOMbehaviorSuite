@@ -22,17 +22,42 @@ classdef OptogeneticsController < handle
 	%		Methods
 	%----------------------------------------------------
 	methods
-		function obj = OptogeneticsController()
+		% Name-value options (all optional; no arguments = original interactive startup):
+		%   'GUI'            false = no windows/dialogs, control from the command line (default true)
+		%   'Port'           serial port name or '/offline'; skips the port dialog. Required when 'GUI' is false.
+		%   'ExperimentFile' experiment .mat to load without a file dialog
+		function obj = OptogeneticsController(varargin)
+			ip = inputParser;
+			addParameter(ip, 'GUI', true, @(x) islogical(x) && isscalar(x));
+			addParameter(ip, 'Port', '', @(x) ischar(x) || isstring(x));
+			addParameter(ip, 'ExperimentFile', '', @(x) ischar(x) || isstring(x));
+			parse(ip, varargin{:});
+			showGUI = ip.Results.GUI;
+			arduinoPortName = char(ip.Results.Port);
+			experimentFile = char(ip.Results.ExperimentFile);
+
 			% Find arduino port
-			arduinoPortName = OptogeneticsController.QueryPort();
+			if isempty(arduinoPortName)
+				if ~showGUI
+					error('OptogeneticsController:PortRequired', 'Specify ''Port'' (a serial port name or ''/offline'') when ''GUI'' is false.')
+				end
+				arduinoPortName = OptogeneticsController.QueryPort();
+			end
 
 			% Splash
-			if ~strcmp(arduinoPortName, '/offline')
+			if showGUI && ~strcmp(arduinoPortName, '/offline')
 				obj.CreateDialog_Splash()
 			end
 
 			% Establish arduino connection
-			obj.Arduino = ArduinoConnection(arduinoPortName);
+			obj.Arduino = ArduinoConnection(arduinoPortName, experimentFile);
+
+			% Without a GUI the Monitor window is never built, so hook up trial handling (autosave) here.
+			if ~showGUI
+				obj.Arduino.Listeners.TrialRegistered = addlistener(obj.Arduino, 'TrialsCompleted', 'PostSet', @obj.OnTrialRegistered);
+				obj.Arduino.OptogeneticsController = obj;
+				return
+			end
 
 			% Creata Experiment Control window with all the knobs and buttons you need to set up an experiment. 
 			obj.CreateDialog_ExperimentControl()
@@ -1010,7 +1035,7 @@ classdef OptogeneticsController < handle
 			obj.TaskSchedulerExecute();
 
 			% Updated monitor window
-			if isvalid(obj.Rsc.Monitor)
+			if isfield(obj.Rsc, 'Monitor') && isvalid(obj.Rsc.Monitor)
 				% Count how many trials have been completed
 				iTrial = obj.Arduino.TrialsCompleted;
 
